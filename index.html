@@ -226,6 +226,7 @@ details.backup textarea{font-family:var(--f-mono);font-size:12px;min-height:80px
 .prose p{margin:.75em 0}
 .prose b{font-weight:600}
 .prose ol,.prose ul{padding-left:1.3em}
+.prose ol[start]:not([start="1"]),.prose ol:has(>li:nth-child(10)){padding-left:2.1em}
 .prose li{margin:.25em 0}
 .prose .lead{font-size:18px;color:var(--muted)}
 .prose table{border-collapse:collapse;display:block;overflow-x:auto;font-size:15px;line-height:1.4;margin:1em 0}
@@ -613,7 +614,7 @@ function norm(){
 }
 function load(){try{const r=localStorage.getItem(KEY);if(r)S=JSON.parse(r)}catch(e){}if(!S||typeof S!=='object')S=seed();norm()}
 /* pack lesson parts live in IndexedDB ('p:'+lecture id): localStorage is ~5 MB and overflowed, so nothing was saved */
-const APPV='2026-11-29a';const stored=new WeakSet();let saveWarned=false,saveInfo={ok:null,kb:0,err:''};
+const APPV='2026-11-29b';const stored=new WeakSet();let saveWarned=false,saveInfo={ok:null,kb:0,err:''};
 function persistParts(){S.courses.forEach(c=>c.lectures.forEach(L=>{if(L.pack&&Array.isArray(L.inline)&&!stored.has(L.inline)){const v=L.inline;stored.add(v);idb.set('p:'+L.id,v).catch(()=>stored.delete(v))}}))}
 function save(){persistParts();let j='';try{j=JSON.stringify(S,function(k,v){return k==='inline'&&this&&this.pack?undefined:v});localStorage.setItem(KEY,j);saveWarned=false;saveInfo={ok:true,kb:Math.round(j.length/1024),err:''}}catch(e){saveInfo={ok:false,kb:Math.round(j.length/1024),err:String(e&&(e.name||e.message)||e)};if(!saveWarned){saveWarned=true;try{toast('Сақтау мүмкін болмады: телефон жады толы')}catch(_){}}}}
 async function hydrate(){const miss=[],jobs=[];S.courses.forEach(c=>c.lectures.forEach(L=>{if(!L.pack||Array.isArray(L.inline))return;jobs.push(idb.get('p:'+L.id).then(v=>{if(Array.isArray(v)){L.inline=v;stored.add(v)}else miss.push(L)},()=>miss.push(L)))}));

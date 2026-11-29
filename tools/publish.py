@@ -84,8 +84,9 @@ for f in files:
             for src in re.findall(r'<img[^>]*src="([^"]+)"', p):
                 if not (src.startswith('data:image/') or os.path.exists(src)): E(f, f'{at}: image {src} not found')
             if p.count('<h2') != 1: W(f, f'{at}: {p.count("<h2")} <h2> (expected 1)')
-            if 'class="check"' not in p and 1 < n < len(parts): W(f, f'{at}: no aside.check')
-            if 'Демек' not in p and 1 < n < len(parts): W(f, f'{at}: no «Демек»')
+            lesson = not str(lid).endswith('-plan')  # study maps (+жол) have no checks / «Демек»
+            if lesson and 'class="check"' not in p and 1 < n < len(parts): W(f, f'{at}: no aside.check')
+            if lesson and 'Демек' not in p and 1 < n < len(parts): W(f, f'{at}: no «Демек»')
             txt = plain(p)
             for s in re.split(r'(?<=[.!?])\s+', txt):
                 if len(s.split()) > 25: W(f, f'{at}: sentence {len(s.split())} words: «{" ".join(s.split()[:10])}…»')
