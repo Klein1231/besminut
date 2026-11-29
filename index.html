@@ -513,6 +513,28 @@ body.peek #app,body.peek #tabs{filter:brightness(calc(1 - var(--peek,1)*.1));tra
 .prose ul.todo li[aria-checked="true"]{color:var(--muted)}
 .say-btn{border:0;background:var(--accent-soft);border-radius:999px;width:28px;height:28px;padding:0;font-size:14px;line-height:1;margin-left:6px;vertical-align:middle}
 .prose a{color:var(--accent);text-decoration:underline;text-underline-offset:3px}
+/* ===== 2026-11-29: lesson rows, reader header, part nav, continue card ===== */
+.ico.num{font-size:17px;letter-spacing:-.02em}
+.item.is-done .c-f{color:var(--muted);font-weight:500}
+.item.is-done .ico.num{opacity:.55}
+.grip{opacity:.4}
+.lv-h{gap:10px}
+.lv-bar{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.lv-pos{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.pnav{display:flex;gap:10px;margin:28px 0 8px}
+.pnav .btn{padding:14px 18px;font-size:16px}
+.pnav .btn.primary{flex:1}
+.pnav .btn:not(.primary){font-size:24px;line-height:1;padding:10px 22px}
+.edge-hint span{width:26px;height:52px;font-size:24px;background:color-mix(in srgb,var(--accent-soft) 80%,transparent)}
+@keyframes hint{0%,100%{opacity:0}15%,70%{opacity:.7}}
+.cont{background:var(--surface);color:var(--ink);box-shadow:var(--shadow);border-radius:var(--r);padding:16px 18px;gap:10px;cursor:pointer}
+.cont .label{color:var(--accent);opacity:1;font-weight:600}
+.cont .c-f{font-size:18px;line-height:1.3}
+.cont .segs i{background:var(--sunk)}
+.cont .segs i.on{background:var(--accent)}
+.cont .segs i.cur{background:color-mix(in srgb,var(--accent) 40%,var(--sunk))}
+.cont .meta{color:var(--muted);opacity:1;justify-content:space-between}
+.cont .go{color:var(--accent);font-weight:600;font-size:14px}
 @media (prefers-reduced-motion: reduce){.flip-in{transition:none}}
 @media (prefers-reduced-motion: reduce){*{transition:none!important}}
 </style>
@@ -591,7 +613,7 @@ function norm(){
 }
 function load(){try{const r=localStorage.getItem(KEY);if(r)S=JSON.parse(r)}catch(e){}if(!S||typeof S!=='object')S=seed();norm()}
 /* pack lesson parts live in IndexedDB ('p:'+lecture id): localStorage is ~5 MB and overflowed, so nothing was saved */
-const APPV='2026-11-28b';const stored=new WeakSet();let saveWarned=false,saveInfo={ok:null,kb:0,err:''};
+const APPV='2026-11-29a';const stored=new WeakSet();let saveWarned=false,saveInfo={ok:null,kb:0,err:''};
 function persistParts(){S.courses.forEach(c=>c.lectures.forEach(L=>{if(L.pack&&Array.isArray(L.inline)&&!stored.has(L.inline)){const v=L.inline;stored.add(v);idb.set('p:'+L.id,v).catch(()=>stored.delete(v))}}))}
 function save(){persistParts();let j='';try{j=JSON.stringify(S,function(k,v){return k==='inline'&&this&&this.pack?undefined:v});localStorage.setItem(KEY,j);saveWarned=false;saveInfo={ok:true,kb:Math.round(j.length/1024),err:''}}catch(e){saveInfo={ok:false,kb:Math.round(j.length/1024),err:String(e&&(e.name||e.message)||e)};if(!saveWarned){saveWarned=true;try{toast('Сақтау мүмкін болмады: телефон жады толы')}catch(_){}}}}
 async function hydrate(){const miss=[],jobs=[];S.courses.forEach(c=>c.lectures.forEach(L=>{if(!L.pack||Array.isArray(L.inline))return;jobs.push(idb.get('p:'+L.id).then(v=>{if(Array.isArray(v)){L.inline=v;stored.add(v)}else miss.push(L)},()=>miss.push(L)))}));
@@ -713,10 +735,26 @@ function moveSheet(key){
 /* ---------- tree views ---------- */
 function topBar(left,tools){return `<div class="top-row">${left}<div class="tools">${tools||''}</div></div>`}
 function folderRow(space,f,drag){
-  const key='f:'+f.id,cs=coursesUnder(space,f.id),nf=S.folders.filter(x=>x.parent===f.id).length;
-  return `<div class="item" data-key="${key}"><button class="row-main" data-act="open" data-v="${f.id}" data-s="${space}">${fico(f)}<span class="txt"><span class="c-f">${f.pinned?'<i class="pin">'+ICON.pin+'</i>':''}${esc(f.name)}</span><span class="meta">${nf?nf+' папка · ':''}${cs.length} ${SPACE[space].one}</span></span></button><button class="more" data-act="imenu" data-v="${key}" aria-label="Әрекеттер">${DOTS}</button>${drag?`<span class="grip" aria-label="Ретін өзгерту">${GRIP}</span>`:''}</div>`;
+  const key='f:'+f.id,cs=coursesUnder(space,f.id),nf=S.folders.filter(x=>x.parent===f.id).length,allL=cs.length&&cs.every(c=>c.single),rd=allL?cs.filter(c=>c.lectures[0]&&c.lectures[0].done).length:0;
+  return `<div class="item" data-key="${key}"><button class="row-main" data-act="open" data-v="${f.id}" data-s="${space}">${fico(f)}<span class="txt"><span class="c-f">${f.pinned?'<i class="pin">'+ICON.pin+'</i>':''}${esc(f.name)}</span><span class="meta">${nf?nf+' папка · ':''}${cs.length} ${allL?'сабақ':SPACE[space].one}${rd?' · '+rd+' оқылды':''}</span></span></button><button class="more" data-act="imenu" data-v="${key}" aria-label="Әрекеттер">${DOTS}</button>${drag?`<span class="grip" aria-label="Ретін өзгерту">${GRIP}</span>`:''}</div>`;
+}
+/* a synced lesson (single pack course): number badge in its course colour, title without «N-сабақ.», progress only once started */
+const LNUM=/^\s*(\d+)\s*-\s*сабақ\.?\s*/i;
+function lessonRow(space,c,drag,showPath){
+  const key='c:'+c.id,L=c.lectures[0],p=cpct(c),m=c.name.match(LNUM),n=parts(L),pos=Math.min(L.pos||0,n);
+  const path=showPath&&c.folder?pathOf(c.folder).map(f=>esc(f.name)).join(' / '):'';
+  const ico=c.emoji?`<span class="ico emo">${esc(c.emoji)}</span>`:`<span class="ico num hue${hue(c.src||c.name)}">${m?m[1]:mono(c.name)}</span>`;
+  const st=L.done?'<span class="ok">✓ Оқылды</span>':pos?`<span>${pos} / ${n} бөлім</span>`:`<span>${n} бөлім</span>`;
+  return `<div class="item${L.done?' is-done':''}" data-key="${key}"><button class="row-main" data-act="course" data-v="${c.id}">${ico}<span class="txt"><span class="c-f">${c.pinned?'<i class="pin">'+ICON.pin+'</i>':''}${esc(m?c.name.slice(m[0].length):c.name)}</span>${pos&&!L.done?bar(p):''}<span class="meta">${st}${path?`<span>${path}</span>`:''}${c.ex?'<span class="ex">мысал</span>':''}</span></span></button><button class="more" data-act="imenu" data-v="${key}" aria-label="Әрекеттер">${DOTS}</button>${drag?`<span class="grip" aria-label="Ретін өзгерту">${GRIP}</span>`:''}</div>`;
+}
+/* «Жалғастыру»: the lesson read most recently and not finished — one tap back into it */
+function contEntry(){
+  let best=null;S.courses.forEach(c=>{const L=c.single&&c.lectures[0];if(L&&L.pack&&L.rt&&!L.done&&(!best||L.rt>best.L.rt))best={c,L}});
+  if(!best)return '';const {c,L}=best,m=c.name.match(LNUM),n=parts(L);
+  return `<button class="cont" data-act="course" data-v="${c.id}"><span class="label">Жалғастыру${c.src?' · '+esc(c.src):''}</span><span class="c-f">${esc(m?c.name.slice(m[0].length):c.name)}</span>${segs(L)}<span class="meta"><span>${m?m[1]+'-сабақ · ':''}${Math.min(L.pos||0,n)+1} / ${n} бөлім</span><span class="go">Оқу ›</span></span></button>`;
 }
 function courseRow(space,c,drag,showPath){
+  if(c.single&&c.lectures[0]&&c.lectures[0].pack)return lessonRow(space,c,drag,showPath);
   const key='c:'+c.id,p=cpct(c),path=showPath&&c.folder?pathOf(c.folder).map(f=>esc(f.name)).join(' / '):'';
   return `<div class="item" data-key="${key}"><button class="row-main" data-act="course" data-v="${c.id}">${cico(c)}<span class="txt"><span class="c-f">${c.pinned?'<i class="pin">'+ICON.pin+'</i>':''}${esc(c.name)}</span>${bar(p)}<span class="meta"><span>${c.single?(c.lectures[0].units||0)+' бөлім':c.lectures.length+' сабақ'}</span><span>${Math.round(p*100)}%</span>${path?`<span>${path}</span>`:''}${c.ex?'<span class="ex">мысал</span>':''}</span></span></button><button class="more" data-act="imenu" data-v="${key}" aria-label="Әрекеттер">${DOTS}</button>${drag?`<span class="grip" aria-label="Ретін өзгерту">${GRIP}</span>`:''}</div>`;
 }
@@ -728,7 +766,7 @@ function vSpace(space){
   const crumbs=fid?`<nav class="crumbs"><button data-act="open" data-v="" data-s="${space}">${T.title}</button>${pathOf(fid).slice(0,-1).map(p=>`<span>/</span><button data-act="open" data-v="${p.id}" data-s="${space}">${esc(p.name)}</button>`).join('')}</nav>`:`<p class="label">${space==='courses'?'Оқу':'Дағдылар'}</p>`;
   return `
   <header class="top">${topBar(crumbs,`<button class="icon-btn" data-act="plus" aria-label="Қосу">${PLUS}</button>`)}<h1>${fid?esc(f.name):T.title}</h1></header>
-  ${space==='courses'&&!fid?revEntry():''}
+  ${space==='courses'&&!fid?contEntry()+revEntry():''}
   ${pinned.length?`<section class="section"><div class="section-h"><h2>Бекітілген</h2></div><div class="box">${pinned.map(x=>x.lectures?courseRow(space,x,false,true):folderRow(space,x,false)).join('')}</div></section>`:''}
   <section class="section">
     ${pinned.length&&list.length?`<div class="section-h"><h2>Барлығы</h2></div>`:''}
@@ -959,7 +997,7 @@ function vStats(){
     ${S.cards.some(c=>c.ex)||S.notes.some(n=>n.ex)||S.courses.some(c=>c.ex)?'<button class="btn ghost" data-act="clearex">Мысалдарды өшіру</button>':''}
     <p class="msg" id="bmsg"></p>
   </div></details>
-  <p class="hint">Нұсқа ${APPV} · сақтау: ${saveInfo.ok===false?'ҚАТЕ ('+esc(saveInfo.err)+')':saveInfo.ok?'жұмыс істейді':'—'} · ${saveInfo.kb} КБ</p>`;
+  <p class="hint">Нұсқа ${APPV} · сақтау: ${saveInfo.ok===false?'ҚАТЕ ('+esc(saveInfo.err)+')':saveInfo.ok?'жұмыс істейді':'—'} · ${saveInfo.kb} КБ<br>синхрон: ${syncInfo.at?new Date(syncInfo.at).toLocaleTimeString('kk-KZ',{hour:'2-digit',minute:'2-digit'}):'—'}${syncInfo.err?' · ҚАТЕ ('+esc(syncInfo.err)+')':''}</p>`;
 }
 
 const app=$('#app');
@@ -1113,15 +1151,19 @@ document.addEventListener('error',e=>{const im=e.target;if(im&&im.tagName==='IMG
 /* lesson packs: 5-minute parts — tap right edge = next, left edge = back (on part 1: close) */
 function partView(el,c,L){
   el.innerHTML=`<div class="lv tapzone">
-    <div class="lv-h"><div class="lec-top"><p class="c-f" style="margin:0">${esc(L.title)}</p><span class="row" style="gap:6px;margin:0"><button class="chip sm" data-act="lvflag" id="lvf">?</button><button class="chip sm" data-act="lvcard">+ Карточка</button></span></div><div class="meta"><span id="lvp"></span></div><div id="lvsegs">${segs(L)}</div></div>
+    <div class="lv-h"><p class="c-f" style="margin:0">${esc(L.title.replace(LNUM,'')||L.title)}</p><div class="lv-bar"><span id="lvp" class="lv-pos"></span><span class="row" style="gap:6px;margin:0"><button class="chip sm" data-act="lvflag" id="lvf">?</button><button class="chip sm" data-act="lvcard">+ Карточка</button></span></div><div id="lvsegs">${segs(L)}</div></div>
     <div id="lvcard"></div><div id="lvc" class="lv-c"></div>
     <div class="edge-hint"><span>‹</span><span>›</span></div></div>`;
   const box=el.querySelector('#lvc');
   function draw(){
-    const g=el.querySelector('#lvsegs');if(g)g.innerHTML=segs(L);const p=el.querySelector('#lvp');if(p)p.textContent=L.done?'оқылды':'бөлік '+(L.pos+1)+' / '+parts(L);
+    const g=el.querySelector('#lvsegs');if(g)g.innerHTML=segs(L);const p=el.querySelector('#lvp');if(p){const m=L.title.match(LNUM);p.textContent=(m?m[1]+'-сабақ · ':'')+(L.done?'оқылды':'бөлік '+(L.pos+1)+' / '+parts(L))}
     if(L.pos>=parts(L)){const nx=c.lectures.find(l=>!l.done&&l.id!==L.id),rv=S.rev[lecKey(L)],inRev=rv&&!rv.done;
       box.innerHTML=`<div class="empty"><p class="big">Сабақ оқылды ✓</p><p>${esc(L.title)}</p>${inRev?`<button class="btn wide" disabled>✓ Қайталауда</button><p class="hint">Алғашқы қайталау: ${revWhen(rv)}</p>`:`<button class="btn primary wide" data-act="lvrev">🔁 Қайталауға қосу</button>`}<div class="row" style="justify-content:center">${nx?`<button class="btn primary" data-act="lvgo" data-v="${nx.id}">Келесі: ${esc(nx.title)}</button>`:''}<button class="btn" data-act="lvreset">Басынан оқу</button><button class="btn ghost" data-act="close">Жабу</button></div></div>`;return}
-    const ch=L.inline||[];box.innerHTML='<div class="prose">'+sanitize(ch.slice(L.pos*L.per,L.pos*L.per+L.per).join(''))+'</div>';decorate(box,L,ptitle());ov.scrollTop=0;
+    const ch=L.inline||[],last=L.pos>=parts(L)-1;
+    box.innerHTML='<div class="prose">'+sanitize(ch.slice(L.pos*L.per,L.pos*L.per+L.per).join(''))+'</div>'+
+      `<div class="pnav">${L.pos>0?'<button class="btn" data-act="lvprev" aria-label="Алдыңғы бөлім">‹</button>':''}<button class="btn primary" data-act="lvnext">${last?'Сабақты аяқтау ✓':'Келесі бөлім ›'}</button></div>`;
+    decorate(box,L,ptitle());ov.scrollTop=0;
+    if(L.pack){L.rt=Date.now();save()}
     flagBtn();
   }
   function ptitle(){const h=(L.inline||[])[L.pos]||'';const m=h.match(/<h2[^>]*>([\s\S]*?)<\/h2>/);return m?m[1].replace(/<[^>]+>/g,''):'бөлік '+(L.pos+1)}
@@ -1201,7 +1243,7 @@ const ACT={
   sclose:()=>closeSheet(),
   tab:(b,v)=>{if(noteOpen)closeNote();tab=v;if(v==='cards'){cardsAt={space:null,fid:null};cardFilter='all'}render();window.scrollTo(0,0)},
   open:(b,v)=>{const sp=b.dataset.s||curSpace();tab=sp;cur[sp]=v||null;render();window.scrollTo(0,0)},
-  course:(b,v)=>{const c=course(v);if(c&&c.single&&c.lectures[0]){const L=c.lectures[0];const body=openOverlay(esc(L.title),{noClose:!isDoc(L)});modeCleanup=lectureView(body,c.id,L.id);return}curCourse=v;tab='course';render();window.scrollTo(0,0)},
+  course:(b,v)=>{const c=course(v);if(c&&c.single&&c.lectures[0]){const L=c.lectures[0];const body=openOverlay(esc(L.pack&&c.src?c.src:L.title),{noClose:!isDoc(L)});modeCleanup=lectureView(body,c.id,L.id);return}curCourse=v;tab='course';render();window.scrollTo(0,0)},
   plus:b=>{const sp=curSpace(),T=SPACE[sp];openPop(b,`<button data-act="newf">${ICON.folder} Жаңа папка</button><button data-act="newc">${PLUS} Жаңа ${T.one}</button><hr><button data-act="pkimp">Сабақ пакетін импорттау</button>`)},
   newf:()=>nameSheet('Жаңа папка','',{op:'newf'},'Папка атауы'),
   newc:()=>{const T=SPACE[curSpace()];nameSheet('Жаңа '+T.one,'',{op:'newc'},T.ph)},
@@ -1284,10 +1326,11 @@ async function importPacks(files){
 }
 /* auto-sync lesson packs published next to the app (GitHub Pages) */
 function removeLids(pid,lids){if(!lids||!lids.length)return;S.courses.filter(c=>c.single&&lids.includes(c.pid)).forEach(deleteCourse);const c=S.courses.find(x=>!x.single&&x.pid===pid);if(c){c.lectures=c.lectures.filter(l=>!lids.includes(l.lid));if(!c.lectures.length)deleteCourse(c)}}
+let syncInfo={at:0,err:''};
 async function syncPacks(){
   if(location.protocol!=='https:'||/claude/.test(location.hostname))return;
   try{
-    const r=await fetch('courses/index.json',{cache:'no-store'});if(!r.ok)return;const idx=await r.json();
+    const r=await fetch('courses/index.json',{cache:'no-store'});if(!r.ok){syncInfo.err='HTTP '+r.status;return}const idx=await r.json();
     S.synced=S.synced||{};if(!S.lecFix){Object.keys(S.synced).forEach(k=>{const x=S.synced[k];if(x&&typeof x==='object')x.v='-';else S.synced[k]='-'});S.lecFix=1}const cnt={nl:0,nc:0};let changed=false;const live=new Set((idx.packs||[]).map(p=>p.path));
     for(const path of Object.keys(S.synced)){if(!live.has(path)){const inf=S.synced[path];if(inf&&inf.lids)removeLids(inf.pid,inf.lids);delete S.synced[path];changed=true}}
     for(const it of idx.packs||[]){
@@ -1298,8 +1341,9 @@ async function syncPacks(){
       const lids=o.lectures.map(x=>x.id);if(prev&&prev.lids)removeLids(o.course.id,prev.lids.filter(l=>!lids.includes(l)));
       S.synced[it.path]={v:it.v,lids,pid:o.course.id};changed=true;
     }
+    syncInfo={at:Date.now(),err:''};
     if(changed){save();if(!noteOpen&&ov.hidden)render();toast(cnt.nl?`Жаңа сабақтар келді: ${cnt.nl}`:'Сабақтар жаңартылды')}
-  }catch(e){}
+  }catch(e){syncInfo.err=navigator.onLine===false?'желі жоқ':String(e&&e.message||e).slice(0,60)}
 }
 function toast(t){const d=document.createElement('div');d.className='toast';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),3500)}
 
