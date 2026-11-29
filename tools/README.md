@@ -5,3 +5,5 @@
 - `render_figures.js` — Playwright: opens the app, walks a lesson and screenshots every figure for visual checks.
 
 SVG classes are themed by the app: `bx bxa soft ln lna dash hd hda t-s t-b mu ac`.
+- `prep.py` — step 1 of a lesson: `python tools/prep.py <subject> [N|next] [material files]` prints courses, glossary, earlier lessons, plan/syllabus/lecture N, generator template and the material text in one call.
+- `publish.py` — last step: `python tools/publish.py -m "msg"` validates changed packs, rebuilds `courses/index.json`, pulls, commits, pushes. `--dry-run` = validate + index only.
