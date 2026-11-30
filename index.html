@@ -417,6 +417,26 @@ details.backup summary{font-family:var(--f-body);font-size:15px;text-transform:n
 .theme-seg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:var(--sunk);border-radius:14px;padding:4px}
 .theme-seg button{border:0;background:transparent;border-radius:10px;padding:10px 4px;font-size:14px;color:var(--muted);font-weight:500}
 .theme-seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:var(--shadow)}
+/* multi-select */
+body.selmode #tabs{visibility:hidden}
+body.selmode .item .more,body.selmode .item .grip{display:none}
+body.selmode #app .item{cursor:pointer}
+body.selmode #app .item[data-key^="c:"]::after,body.selmode #app .item[data-key^="f:"]::after{content:"";position:absolute;right:16px;top:50%;width:22px;height:22px;margin-top:-11px;box-sizing:border-box;border-radius:50%;border:2px solid var(--muted);background:transparent;display:flex;align-items:center;justify-content:center;color:var(--on-accent,#fff);font-size:14px;line-height:18px;text-align:center}
+body.selmode #app .item.picked{background:color-mix(in srgb,var(--accent) 12%,var(--surface))}
+body.selmode #app .item.picked[data-key]::after{content:"✓";background:var(--accent);border-color:var(--accent)}
+body.selmode #app .item .row-main{padding-right:52px}
+body.selmode #app .item:not([data-key^="c:"]):not([data-key^="f:"]){opacity:.45}
+body.selmode #app .top-row{visibility:hidden}
+#selbar,#selact{position:fixed;left:0;right:0;z-index:15;background:var(--bg);display:flex;justify-content:center}
+#selbar{top:0;padding:calc(10px + env(safe-area-inset-top,0px)) 16px 10px;border-bottom:1px solid var(--line);font-weight:600;font-size:17px}
+#selbar span{width:100%;max-width:560px}
+#selact{bottom:0;padding:8px 12px calc(8px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line)}
+#selact .in{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;width:100%;max-width:560px}
+#selact button{border:0;border-radius:var(--r-s);background:var(--surface);color:var(--ink);padding:10px 4px;font-size:13px;font-weight:500;line-height:1.2;min-height:48px;box-shadow:var(--shadow)}
+#selact button.bad{color:var(--bad)}
+#selact button:disabled{opacity:.4}
+.sel-note{color:var(--muted);font-size:14px;margin:0}
+
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(96px + env(safe-area-inset-bottom,0px));z-index:70;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:14px;font-size:14px;box-shadow:var(--shadow);max-width:calc(100vw - 32px)}
 .icon-btn.sm{width:32px;height:32px;font-size:13px;color:var(--muted);box-shadow:none;background:var(--sunk)}
 .chip.sm{padding:4px 10px;font-size:13px;flex:none;background:var(--surface);border:0;box-shadow:var(--shadow);color:var(--accent);font-weight:500}
@@ -614,7 +634,7 @@ function norm(){
 }
 function load(){try{const r=localStorage.getItem(KEY);if(r)S=JSON.parse(r)}catch(e){}if(!S||typeof S!=='object')S=seed();norm()}
 /* pack lesson parts live in IndexedDB ('p:'+lecture id): localStorage is ~5 MB and overflowed, so nothing was saved */
-const APPV='2026-11-29b';const stored=new WeakSet();let saveWarned=false,saveInfo={ok:null,kb:0,err:''};
+const APPV='2026-11-30a';const stored=new WeakSet();let saveWarned=false,saveInfo={ok:null,kb:0,err:''};
 function persistParts(){S.courses.forEach(c=>c.lectures.forEach(L=>{if(L.pack&&Array.isArray(L.inline)&&!stored.has(L.inline)){const v=L.inline;stored.add(v);idb.set('p:'+L.id,v).catch(()=>stored.delete(v))}}))}
 function save(){persistParts();let j='';try{j=JSON.stringify(S,function(k,v){return k==='inline'&&this&&this.pack?undefined:v});localStorage.setItem(KEY,j);saveWarned=false;saveInfo={ok:true,kb:Math.round(j.length/1024),err:''}}catch(e){saveInfo={ok:false,kb:Math.round(j.length/1024),err:String(e&&(e.name||e.message)||e)};if(!saveWarned){saveWarned=true;try{toast('Сақтау мүмкін болмады: телефон жады толы')}catch(_){}}}}
 async function hydrate(){const miss=[],jobs=[];S.courses.forEach(c=>c.lectures.forEach(L=>{if(!L.pack||Array.isArray(L.inline))return;jobs.push(idb.get('p:'+L.id).then(v=>{if(Array.isArray(v)){L.inline=v;stored.add(v)}else miss.push(L)},()=>miss.push(L)))}));
@@ -726,11 +746,13 @@ function itemMenu(key){
   if(t==='l')return pin+`<button data-act="lmv" data-v="${key}">Папкаға жылжыту…</button><button data-act="lreset" data-v="${key}">Басынан оқу</button><button data-act="ren" data-v="${key}">Атын өзгерту</button><hr><button class="danger" data-act="rm" data-v="${key}">Өшіру</button>`;
   return pin+`<button data-act="emo" data-v="${key}">Иконка таңдау</button><button data-act="ren" data-v="${key}">Атын өзгерту</button><button data-act="mvsheet" data-v="${key}">Жылжыту…</button><hr><button class="danger" data-act="rm" data-v="${key}">Өшіру</button>`;
 }
-function moveSheet(key){
-  const [t,id]=key.split(':'),o=objOf(key),space=o.space,banned=t==='f'?new Set(subFolderIds(id)):new Set(),now=t==='f'?o.parent:o.folder;
+function moveSheet(arg){
+  const keys=Array.isArray(arg)?arg:[arg],os=keys.map(objOf).filter(Boolean);if(!os.length)return;
+  const space=os[0].space,banned=new Set();keys.forEach(k=>{if(k[0]==='f')subFolderIds(k.slice(2)).forEach(i=>banned.add(i))});
+  const nows=new Set(keys.map(k=>k[0]==='f'?objOf(k).parent:objOf(k).folder)),now=nows.size===1?[...nows][0]:undefined;
   const rows=[`<button class="mv${now===null?' on':''}" data-act="mvto" data-v="">${ICON.folder}<span>${SPACE[space].title}</span></button>`];
   const walk=(pid,d)=>kids(space,pid).fs.forEach(f=>{if(banned.has(f.id))return;rows.push(`<button class="mv${now===f.id?' on':''}" data-act="mvto" data-v="${f.id}" style="padding-left:${12+d*18}px">${ICON.folder}<span>${esc(f.name)}</span></button>`);walk(f.id,d+1)});
-  walk(null,1);openSheet('Қайда жылжыту',`<div class="mvlist">${rows.join('')}</div>`,{key});
+  walk(null,1);openSheet(keys.length>1?`Қайда жылжыту (${keys.length})`:'Қайда жылжыту',`<div class="mvlist">${rows.join('')}</div>`,Array.isArray(arg)?{keys}:{key:arg});
 }
 
 /* ---------- tree views ---------- */
@@ -1008,6 +1030,7 @@ function render(){
   const nt=tab==='course'?(course(curCourse)||{}).space||'courses':tab==='review'?'courses':tab;
   document.querySelectorAll('#tabs button').forEach(b=>{if(b.dataset.v===nt)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
   if(tab==='notes')renderNoteList();
+  if(sel)selApply();
 }
 
 /* ---------- overlay ---------- */
@@ -1238,6 +1261,27 @@ function flash(id,t){const m=$(id);if(m){m.textContent=t;clearTimeout(m._t);m._t
 function dropLectureFiles(L){(L.files||[]).forEach(k=>idb.del(k))}
 function deleteCourse(c){c.lectures.forEach(L=>{dropLectureFiles(L);if(L.pack)idb.del('p:'+L.id)});S.cards=S.cards.filter(k=>k.cid!==c.id);S.courses=S.courses.filter(x=>x.id!==c.id);if(S.last&&S.last.c===c.id)S.last=null}
 function curSpace(){return tab==='skills'?'skills':'courses'}
+function deleteFolder(id){const f=folder(id);if(!f)return;S.folders.forEach(x=>{if(x.parent===id)x.parent=f.parent});S.courses.forEach(c=>{if(c.folder===id)c.folder=f.parent});S.folders=S.folders.filter(x=>x.id!==id);if(cur[f.space]===id)cur[f.space]=f.parent}
+
+/* ---------- multi-select (home lists of lessons and folders) ---------- */
+let sel=null;
+const selectable=k=>(tab==='courses'||tab==='skills')&&/^[fc]:/.test(k);
+function selEnter(k){if(!selectable(k))return;closePop();sel=new Set([k]);document.body.classList.add('selmode');selBars();selApply()}
+function selExit(){sel=null;document.body.classList.remove('selmode');['selbar','selact'].forEach(i=>{const e=document.getElementById(i);e&&e.remove()});document.querySelectorAll('#app .item.picked').forEach(r=>r.classList.remove('picked'))}
+function selBars(){
+  if(!document.getElementById('selbar')){const a=document.createElement('div');a.id='selbar';a.innerHTML='<span></span>';document.body.appendChild(a)}
+  if(!document.getElementById('selact')){const b=document.createElement('div');b.id='selact';b.innerHTML='<div class="in"><button data-act="selmv">Жылжыту</button><button class="bad" data-act="selrm">Өшіру</button><button data-act="selall">Бәрін таңдау</button><button data-act="selcancel">Бас тарту</button></div>';document.body.appendChild(b)}
+}
+function selApply(){
+  if(!sel)return;
+  if(!(tab==='courses'||tab==='skills')){selExit();return}
+  sel.forEach(k=>{if(!objOf(k))sel.delete(k)});
+  document.querySelectorAll('#app .item[data-key]').forEach(r=>r.classList.toggle('picked',sel.has(r.dataset.key)));
+  const n=sel.size,bar=document.querySelector('#selbar span');if(bar)bar.textContent='Таңдалды: '+n;
+  const act=document.getElementById('selact');if(act){act.querySelector('[data-act="selmv"]').disabled=!n;act.querySelector('[data-act="selrm"]').disabled=!n}
+}
+function selToggle(k){if(!sel)return;if(sel.has(k))sel.delete(k);else sel.add(k);selApply()}
+function selCount(keys){const c=keys.filter(k=>k[0]==='c').length,f=keys.length-c,p=[];if(c)p.push(c+' сабақ/курс');if(f)p.push(f+' папка');return p.join(' + ')}
 
 const ACT={
   close:()=>slideClose(),
@@ -1253,9 +1297,23 @@ const ACT={
   pin:(b,v)=>{const o=objOf(v);o.pinned=!o.pinned;o.pinAt=Date.now();save();closePop();if(v[0]==='n'&&noteOpen)return;render()},
   ren:(b,v)=>{const o=objOf(v);nameSheet('Атын өзгерту',o.name||o.title,{op:'ren',key:v})},
   mvsheet:(b,v)=>moveSheet(v),
-  mvto:(b,v)=>{const k=sheetCtx.key,[t]=k.split(':'),o=objOf(k),to=v||null;if(t==='f')o.parent=to;else o.folder=to;o.ord=nextOrd(o.space,to);closeSheet();save();render();flash('#pmsg','Жылжытылды')},
+  selmv:()=>{if(sel&&sel.size)moveSheet([...sel])},
+  selall:()=>{if(!sel)return;document.querySelectorAll('#app .item[data-key]').forEach(r=>{if(selectable(r.dataset.key))sel.add(r.dataset.key)});selApply()},
+  selcancel:()=>selExit(),
+  selrm:()=>{if(!sel||!sel.size)return;const keys=[...sel],nf=keys.filter(k=>k[0]==='f').length;
+    openSheet('Өшіруді растау',`<p class="sel-note"><b>${keys.length}</b> элемент өшіріледі (${selCount(keys)}). Бұл әрекетті қайтару мүмкін емес.${nf?' Папкалардың ішіндегі таңдалмаған сабақтар өшпейді, бір деңгей жоғары көшеді.':''}</p><button class="btn wide" data-act="selrmgo" style="color:var(--bad)">Иә, ${keys.length} элементті өшіру</button><button class="btn wide ghost" data-act="sclose">Бас тарту</button>`,{noFocus:true,keys})},
+  selrmgo:()=>{const keys=(sheetCtx&&sheetCtx.keys)||[];closeSheet();if(!keys.length)return;
+    keys.filter(k=>k[0]==='c').forEach(k=>{const c=course(k.slice(2));if(c)deleteCourse(c)});
+    keys.filter(k=>k[0]==='f').forEach(k=>deleteFolder(k.slice(2)));
+    selExit();save();render();toast('Өшірілді: '+keys.length)},
+  mvto:(b,v)=>{const ctx=sheetCtx,to=v||null;
+    if(ctx.keys){const n=ctx.keys.length,fs=new Set(ctx.keys.filter(k=>k[0]==='f').map(k=>k.slice(2)));
+      const under=o=>{let f=o.folder!==undefined&&o.lectures?o.folder:o.parent;while(f){if(fs.has(f))return true;const x=folder(f);f=x?x.parent:null}return false};
+      ctx.keys.forEach(k=>{const o=objOf(k);if(!o||under(o))return;if(k[0]==='f'){if(to&&subFolderIds(k.slice(2)).includes(to))return;o.parent=to}else o.folder=to;o.ord=nextOrd(o.space,to)});
+      closeSheet();selExit();save();render();toast('Жылжытылды: '+n);return}
+    const k=ctx.key,[t]=k.split(':'),o=objOf(k);if(t==='f')o.parent=to;else o.folder=to;o.ord=nextOrd(o.space,to);closeSheet();save();render();flash('#pmsg','Жылжытылды')},
   rm:(b,v)=>arm(b,()=>{const [t,id]=v.split(':');closePop();
-    if(t==='f'){const f=folder(id);S.folders.forEach(x=>{if(x.parent===id)x.parent=f.parent});S.courses.forEach(c=>{if(c.folder===id)c.folder=f.parent});S.folders=S.folders.filter(x=>x.id!==id);if(cur[f.space]===id)cur[f.space]=f.parent;save();render();flash('#pmsg','Папка өшірілді, ішіндегілер бір деңгей жоғары көшті');return}
+    if(t==='f'){deleteFolder(id);save();render();flash('#pmsg','Папка өшірілді, ішіндегілер бір деңгей жоғары көшті');return}
     if(t==='c'){const c=course(id);const sp=c.space;deleteCourse(c);if(tab==='course'){tab=sp}save();render();return}
     if(t==='g'){const c=course(curCourse);c.lectures.forEach(L=>{if(L.group===id)delete L.group});c.groups=(c.groups||[]).filter(g=>g.id!==id);save();render();return}
     if(t==='l'){const c=course(curCourse);const L=c.lectures.find(l=>l.id===id);if(L)dropLectureFiles(L);c.lectures=c.lectures.filter(l=>l.id!==id);save();render();return}
@@ -1351,14 +1409,17 @@ function toast(t){const d=document.createElement('div');d.className='toast';d.te
 
 /* ---------- long-press menu ---------- */
 let lpTimer=null,lpFired=false,lpStart=null;
+document.addEventListener('pointerdown',()=>{lpFired=false},true);
 document.addEventListener('pointerdown',e=>{
-  if(e.target.closest('.grip,.more,.pop,.sheet'))return;const row=e.target.closest('.item[data-key]');if(!row)return;
+  if(e.target.closest('.grip,.more,.pop,.sheet,#selact,#selbar'))return;const row=e.target.closest('.item[data-key]');if(!row)return;if(sel)return;
   lpStart={x:e.clientX,y:e.clientY};lpFired=false;clearTimeout(lpTimer);
-  lpTimer=setTimeout(()=>{lpFired=true;if(navigator.vibrate)try{navigator.vibrate(10)}catch(_){};openPop(row,itemMenu(row.dataset.key),{left:lpStart.x-20,right:lpStart.x,top:lpStart.y,bottom:lpStart.y})},480);
+  lpTimer=setTimeout(()=>{lpFired=true;if(navigator.vibrate)try{navigator.vibrate(10)}catch(_){};
+    if(selectable(row.dataset.key)){selEnter(row.dataset.key);return}
+    openPop(row,itemMenu(row.dataset.key),{left:lpStart.x-20,right:lpStart.x,top:lpStart.y,bottom:lpStart.y})},480);
 });
 document.addEventListener('pointermove',e=>{if(lpStart&&Math.hypot(e.clientX-lpStart.x,e.clientY-lpStart.y)>10)clearTimeout(lpTimer)});
 ['pointerup','pointercancel'].forEach(t=>document.addEventListener(t,()=>{clearTimeout(lpTimer);lpStart=null}));
-document.addEventListener('contextmenu',e=>{const row=e.target.closest('.item[data-key]');if(!row)return;e.preventDefault();lpFired=true;openPop(row,itemMenu(row.dataset.key),{left:e.clientX,right:e.clientX,top:e.clientY,bottom:e.clientY})});
+document.addEventListener('contextmenu',e=>{const row=e.target.closest('.item[data-key]');if(!row)return;e.preventDefault();lpFired=true;if(sel)return;if(selectable(row.dataset.key)){selEnter(row.dataset.key);return}openPop(row,itemMenu(row.dataset.key),{left:e.clientX,right:e.clientX,top:e.clientY,bottom:e.clientY})});
 
 /* ---------- drag to reorder ---------- */
 document.addEventListener('pointerdown',e=>{
@@ -1379,6 +1440,9 @@ document.addEventListener('pointerdown',e=>{
 
 document.addEventListener('click',e=>{
   if(lpFired){lpFired=false;if(!e.target.closest('.pop')){e.preventDefault();e.stopPropagation();return}}
+  if(sel&&!e.target.closest('#selact,.sheet-bg,.pop')){
+    const row=e.target.closest('#app .item[data-key]');e.preventDefault();e.stopPropagation();
+    if(row&&selectable(row.dataset.key))selToggle(row.dataset.key);return}
   const b=e.target.closest('[data-act]');if(!b||b.disabled)return;if(b.dataset.act==='todo'&&e.target.closest('a'))return;const f=ACT[b.dataset.act];if(f){e.preventDefault();f(b,b.dataset.v);if(b.closest('.pop')&&!['rm'].includes(b.dataset.act))closePop()}
 },true);
 document.addEventListener('submit',e=>{
@@ -1396,7 +1460,7 @@ document.addEventListener('submit',e=>{
   if(id==='ladd')addLecture();
   if(id==='lvcf')LV&&LV.saveCard();
 });
-document.addEventListener('keydown',e=>{const t=e.target;if((e.key===' '||e.key==='Enter')&&t.matches&&t.matches('li[data-act="todo"]')){e.preventDefault();ACT.todo(t)}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&sel&&!SHEET){selExit();return}const t=e.target;if((e.key===' '||e.key==='Enter')&&t.matches&&t.matches('li[data-act="todo"]')){e.preventDefault();ACT.todo(t)}});
 document.addEventListener('input',e=>{
   if(e.target.id==='nq'){noteQ=e.target.value;renderNoteList()}
   if(e.target.id==='ned'){clearTimeout(noteTimer);noteTimer=setTimeout(saveNoteNow,300)}

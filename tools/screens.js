@@ -36,7 +36,7 @@ const ok=(c,m)=>{console.log((c?'OK   ':'FAIL ')+m);if(!c)process.exitCode=1};
   // move a lesson into a folder through the menu, reload, check it stayed
   await p.evaluate(()=>{__S().folders.push({id:'TEST',name:'Тест папка',space:'courses',parent:null,ord:0});__save();__render()});
   const it=p.locator('.item[data-key^="c:"]').first();const key=await it.getAttribute('data-key');
-  await it.dispatchEvent('contextmenu');await p.waitForTimeout(300);
+  await it.locator('.more').dispatchEvent('click');await p.waitForTimeout(300);
   await p.locator('.pop [data-act="mvsheet"]').dispatchEvent('click');await p.waitForTimeout(300);
   await p.locator('.sheet [data-act="mvto"]').filter({hasText:'Тест папка'}).dispatchEvent('click');await p.waitForTimeout(400);
   await p.reload();await p.waitForTimeout(6000);
@@ -44,5 +44,37 @@ const ok=(c,m)=>{console.log((c?'OK   ':'FAIL ')+m);if(!c)process.exitCode=1};
   ok(f==='TEST',`folder move survives reload (got ${f})`);
   const ls=await p.evaluate(()=>(localStorage.getItem('besminut.v1')||'').length);
   ok(ls<1000000,`localStorage size ${ls} chars (lesson parts must live in IndexedDB)`);
+  // multi-select: long press -> select mode, tap, move, delete with confirmation
+  {
+    const rows=p.locator('#app .item[data-key^="c:"]');const total=await rows.count();
+    const lp=async loc=>{const bb=await loc.boundingBox();await p.mouse.move(bb.x+40,bb.y+bb.height/2);await p.mouse.down();await p.waitForTimeout(700);await p.mouse.up();await p.waitForTimeout(300)};
+    await lp(rows.nth(0));
+    ok(await p.locator('body.selmode').count()===1,'long press enters selection mode');
+    ok((await p.locator('#selbar').innerText()).includes('1'),'counter shows 1');
+    await p.screenshot({path:`${OUT}/20-select-1.png`});
+    const bb=await rows.nth(1).boundingBox();await p.mouse.click(bb.x+40,bb.y+bb.height/2);await p.waitForTimeout(200);
+    ok((await p.locator('#selbar').innerText()).includes('2'),'tap adds to selection (counter 2)');
+    ok(await p.locator('#ov:visible,#overlay:visible').count()===0,'tap in selection mode does not open a lesson');
+    await p.locator('#selact [data-act="selall"]').click();await p.waitForTimeout(200);
+    const all=await p.locator('#app .item.picked').count();ok(all>=total,`select all picks every row (${all}/${total}+)`);
+    await p.screenshot({path:`${OUT}/21-select-all.png`,fullPage:false});
+    // back to 2 picked, move into folder
+    await p.locator('#selact [data-act="selcancel"]').click();ok(await p.locator('body.selmode').count()===0,'cancel leaves selection mode');
+    await lp(rows.nth(0));const b2=await rows.nth(1).boundingBox();await p.mouse.click(b2.x+40,b2.y+b2.height/2);await p.waitForTimeout(200);
+    const keys=await p.evaluate(()=>[...document.querySelectorAll('#app .item.picked')].map(r=>r.dataset.key));
+    await p.locator('#selact [data-act="selmv"]').click();await p.waitForTimeout(300);await p.screenshot({path:`${OUT}/22-select-move.png`});
+    await p.locator('.sheet [data-act="mvto"]').filter({hasText:'Тест папка'}).click();await p.waitForTimeout(400);
+    const moved=await p.evaluate(ks=>ks.every(k=>{const c=__S().courses.find(c=>'c:'+c.id===k);return c&&c.folder==='TEST'}),keys);
+    ok(moved&&keys.length===2,'bulk move puts both lessons into the folder');ok(await p.locator('body.selmode').count()===0,'selection mode ends after move');
+    // delete: confirmation shows count, cancel keeps data, confirm removes
+    const before=await p.evaluate(()=>__S().courses.length);
+    await lp(rows.nth(0));await p.locator('#selact [data-act="selrm"]').click();await p.waitForTimeout(300);
+    const txt=await p.locator('.sheet').innerText();ok(/1/.test(txt),'delete confirmation mentions the count');await p.screenshot({path:`${OUT}/23-select-delete-confirm.png`});
+    await p.locator('.sheet [data-act="sclose"]').filter({hasText:'Бас тарту'}).click();await p.waitForTimeout(200);
+    ok(await p.evaluate(()=>__S().courses.length)===before,'cancelled confirmation deletes nothing');
+    await p.locator('#selact [data-act="selrm"]').click();await p.waitForTimeout(200);await p.locator('.sheet [data-act="selrmgo"]').click();await p.waitForTimeout(400);
+    ok(await p.evaluate(()=>__S().courses.length)===before-1,'confirmed delete removes exactly the selected item');
+    await p.screenshot({path:`${OUT}/24-after-delete.png`});
+  }
   ok(!errs.length,'no page errors'+(errs.length?': '+errs.join(' | '):''));
   console.log(`screenshots in ${OUT}/`);await b.close();srv.close()})();
