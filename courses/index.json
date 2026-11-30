@@ -141,6 +141,54 @@
    "v": "af380d3b7c0f"
   },
   {
+   "path": "courses/microprocessors-lab/00-plan.json",
+   "v": "0bfee09982fc"
+  },
+  {
+   "path": "courses/microprocessors-lab/01-base-project.json",
+   "v": "6c63f76aa2c4"
+  },
+  {
+   "path": "courses/microprocessors-lab/02-led-blink.json",
+   "v": "350c2256a0a5"
+  },
+  {
+   "path": "courses/microprocessors-lab/03-button-input.json",
+   "v": "6412f0d096e3"
+  },
+  {
+   "path": "courses/microprocessors-lab/04-seven-segment.json",
+   "v": "5a939aa9e1e0"
+  },
+  {
+   "path": "courses/microprocessors-lab/05-dynamic-indication.json",
+   "v": "a8c93a37b627"
+  },
+  {
+   "path": "courses/microprocessors-lab/06-matrix-keypad.json",
+   "v": "ca89daf6e022"
+  },
+  {
+   "path": "courses/microprocessors-lab/07-timer-melody.json",
+   "v": "72a683708784"
+  },
+  {
+   "path": "courses/microprocessors-lab/08-electronic-clock.json",
+   "v": "61f8590d061e"
+  },
+  {
+   "path": "courses/microprocessors-lab/09-lcd-1602.json",
+   "v": "45f8dd16a897"
+  },
+  {
+   "path": "courses/microprocessors-lab/10-adc-voltmeter.json",
+   "v": "b4776688e0fd"
+  },
+  {
+   "path": "courses/microprocessors-lab/11-usart.json",
+   "v": "3f3da53000f9"
+  },
+  {
    "path": "courses/microprocessors/01-intro.json",
    "v": "a84626184ff1"
   },
