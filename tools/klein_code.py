@@ -648,9 +648,65 @@ int main(void) {
     }
 }
 '''
+
+L11_COMMON='''#define F_CPU 1000000UL
+#include <avr/io.h>
+#include <util/delay.h>
+#include <stdint.h>
+#define BAUD_RATE 1200UL
+#define UBRR_VALUE ((F_CPU/(16UL*BAUD_RATE))-1UL)
+static void usart_init(void) {
+    UBRRH = (uint8_t)(UBRR_VALUE >> 8);
+    UBRRL = (uint8_t)UBRR_VALUE;
+    UCSRA = 0;
+    UCSRB = (1<<RXEN) | (1<<TXEN);
+    UCSRC = (1<<URSEL) | (1<<UCSZ1) | (1<<UCSZ0);
+}
+static void usart_transmit(uint8_t data) {
+    while ((UCSRA & (1<<UDRE)) == 0) { }
+    UDR = data;
+}
+'''
+L11_1=L11_COMMON+'''int main(void) {
+    const char text[] = "Erasyl\\r\\n";
+    uint8_t i = 0;
+    usart_init();
+    _delay_ms(100);
+    while (text[i] != '\\0') usart_transmit(text[i++]);
+    while (1) { }
+}
+'''
+L11_RX='''static uint8_t usart_receive(void) {
+    while ((UCSRA & (1<<RXC)) == 0) { }
+    return UDR;
+}
+static void usart_print(const char *s) {
+    while (*s) usart_transmit((uint8_t)*s++);
+}
+'''
+L11_MAIN='''int main(void) {
+    uint8_t command;
+    DDRB |= (1<<PB0);
+    PORTB &= ~(1<<PB0);
+    usart_init();
+    usart_print("Type 1=ON, 0=OFF\\r\\n");
+    while (1) {
+        command = usart_receive();
+        if (command == '1') {
+            PORTB |= (1<<PB0);
+            usart_print("LED ON\\r\\n");
+        } else if (command == '0') {
+            PORTB &= ~(1<<PB0);
+            usart_print("LED OFF\\r\\n");
+        }
+    }
+}
+'''
+L11_2=L11_COMMON+L11_RX+L11_MAIN
 if __name__=='__main__':
     from labkit import verify_c
     for nm,c,f in [('L1',L1,8000000),('L2a',L2_BLINK,8000000),('L2b',L2_TWO,8000000),('L2c',L2_EIGHT,8000000),('L3a',L3_BLINK,8000000),('L3b',L3_TOGGLE,8000000),
         ('L4a',L4_CC0,8000000),('L4b',L4_CA0,8000000),('L4c',L4_BDAY,8000000),('L4d',L4_BTN,8000000),('L5a',L5_FIX,8000000),('L5b',L5_IF,8000000),('L5c',L5_SW,8000000),('L5d',L5_TAB,8000000),
         ('L6',L6,8000000),('L7a',L7_1,8000000),('L7b',L7_2,8000000),('L8a',L8_1,11059200),('L8b',L8_2,11059200),('L9',L9,8000000),('L10',L10,8000000)]:
         verify_c(c,'klein-'+nm,fcpu=f)
+    verify_c(L11_1,'klein-L11a',fcpu=1000000);verify_c(L11_2,'klein-L11b',fcpu=1000000)
