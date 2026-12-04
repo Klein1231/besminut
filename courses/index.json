@@ -367,6 +367,10 @@
   {
    "path": "courses/scada/15-documentation-summary.json",
    "v": "afef2cb9aa4b"
+  },
+  {
+   "path": "courses/test-rk1/01-rk1-test.json",
+   "v": "294e5fdf3aac"
   }
  ]
 }

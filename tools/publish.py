@@ -67,7 +67,7 @@ for f in files:
         if not ID_RE.match(str(lid)): E(f, f'lecture id «{lid}» must be lowercase latin/digits/hyphens')
         for k in ('order', 'title', 'parts'):
             if k not in L: E(f, f'{lid}: {k} missing')
-        if L.get('cards') not in ([], None): W(f, f'{lid}: cards should be [] (Klein makes his own)')
+        if L.get('cards') not in ([], None) and not str(c.get('id','')).startswith('test-'): W(f, f'{lid}: cards should be [] (Klein makes his own)')
         parts = L.get('parts') or []
         if not isinstance(parts, list) or not all(isinstance(p, str) for p in parts): E(f, f'{lid}: parts must be a list of HTML strings'); continue
         for n, p in enumerate(parts, 1):
