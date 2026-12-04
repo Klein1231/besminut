@@ -487,6 +487,7 @@ body.peek #app,body.peek #tabs{filter:brightness(calc(1 - var(--peek,1)*.1));tra
 .face .f{font-family:var(--f-display);font-weight:600;font-size:24px;line-height:1.3;overflow-wrap:anywhere}
 .face .b{font-size:21px;line-height:1.45;overflow-wrap:anywhere;color:var(--ink)}
 .face .tap{font-size:13px;color:var(--muted)}
+.face .f,.face .b{white-space:pre-line}.face .f.long,.face .b.long{font-size:17px;line-height:1.4;text-align:left}
 .qnav{display:flex;justify-content:space-between;align-items:center}
 .qnav .icon-btn{width:48px;height:48px;font-size:26px;color:var(--ink)}
 .qnav .icon-btn:disabled{opacity:.35}
@@ -634,7 +635,7 @@ function norm(){
 }
 function load(){try{const r=localStorage.getItem(KEY);if(r)S=JSON.parse(r)}catch(e){}if(!S||typeof S!=='object')S=seed();norm()}
 /* pack lesson parts live in IndexedDB ('p:'+lecture id): localStorage is ~5 MB and overflowed, so nothing was saved */
-const APPV='2026-11-30a';const stored=new WeakSet();let saveWarned=false,saveInfo={ok:null,kb:0,err:''};
+const APPV='2026-12-04a';const stored=new WeakSet();let saveWarned=false,saveInfo={ok:null,kb:0,err:''};
 function persistParts(){S.courses.forEach(c=>c.lectures.forEach(L=>{if(L.pack&&Array.isArray(L.inline)&&!stored.has(L.inline)){const v=L.inline;stored.add(v);idb.set('p:'+L.id,v).catch(()=>stored.delete(v))}}))}
 function save(){persistParts();let j='';try{j=JSON.stringify(S,function(k,v){return k==='inline'&&this&&this.pack?undefined:v});localStorage.setItem(KEY,j);saveWarned=false;saveInfo={ok:true,kb:Math.round(j.length/1024),err:''}}catch(e){saveInfo={ok:false,kb:Math.round(j.length/1024),err:String(e&&(e.name||e.message)||e)};if(!saveWarned){saveWarned=true;try{toast('Сақтау мүмкін болмады: телефон жады толы')}catch(_){}}}}
 async function hydrate(){const miss=[],jobs=[];S.courses.forEach(c=>c.lectures.forEach(L=>{if(!L.pack||Array.isArray(L.inline))return;jobs.push(idb.get('p:'+L.id).then(v=>{if(Array.isArray(v)){L.inline=v;stored.add(v)}else miss.push(L)},()=>miss.push(L)))}));
@@ -954,7 +955,7 @@ function vCardList(){
   const list=applyFilter(scope,cardFilter).slice().sort(byHard);
   const chips=FILTERS.map(([k,t])=>{const n=applyFilter(scope,k).length;return `<button class="chip${k!=='all'&&k!=='due'&&k!=='new'?' '+CST[k].c:k==='new'?' st-new':''}" data-act="cfilter" data-v="${k}" aria-pressed="${cardFilter===k}">${t} <b>${n}</b></button>`}).join('');
   const rows=list.map(k=>{const st=cstat(k),d=k.due<=eod()?'бүгін':Math.round((sod(k.due)-sod(Date.now()))/DAY)+' күннен кейін';
-    return `<div class="item" data-key="k:${k.id}"><button class="row-main card-row" data-act="cview" data-v="${k.id}"><span class="txt"><span class="c-f">${esc(k.f)}</span><span class="meta"><span class="stag ${CST[st].c}">${CST[st].t}</span><span>${st==='new'?'әлі қайталанбаған':d}</span>${!L&&!loose&&lecOf(k)?`<span class="nprev">${esc(lecOf(k).title)}</span>`:''}</span></span></button><button class="more" data-act="imenu" data-v="k:${k.id}" aria-label="Әрекеттер">${DOTS}</button></div>`}).join('');
+    return `<div class="item" data-key="k:${k.id}"><button class="row-main card-row" data-act="cview" data-v="${k.id}"><span class="txt"><span class="c-f">${esc(k.f.split("\n").slice(0,2).join(" · "))}</span><span class="meta"><span class="stag ${CST[st].c}">${CST[st].t}</span><span>${st==='new'?'әлі қайталанбаған':d}</span>${!L&&!loose&&lecOf(k)?`<span class="nprev">${esc(lecOf(k).title)}</span>`:''}</span></span></button><button class="more" data-act="imenu" data-v="k:${k.id}" aria-label="Әрекеттер">${DOTS}</button></div>`}).join('');
   return `<header class="top">${topBar(crumbsCards(),loose?'':`<button class="icon-btn" data-act="cadd" aria-label="Карточка қосу">${PLUS}</button>`)}<h1 class="h-sm">${esc(title)}</h1></header>
   <div class="chips wrap">${chips}</div>
   ${list.length?`<div class="box">${rows}</div>`:`<div class="empty-box"><p>${scope.length?'Бұл сүзгіде карточка жоқ.':'Карточка жоқ.'}</p>${loose?'':`<button class="btn" data-act="cadd">${PLUS} Карточка қосу</button>`}</div>`}`;
@@ -1222,8 +1223,8 @@ function cardViewer(el,list,start){
     el.innerHTML=`<div class="qv"><div class="qbar"><span>${i+1} / ${list.length}</span>${sl?`<span class="nprev">${esc(sl.title)}</span>`:''}</div>
       <div class="mini"><i style="width:${Math.round(i/list.length*100)}%"></i></div>
       <div class="flip" id="qflip" role="button" tabindex="0" aria-label="Карточканы аудару"><div class="flip-in">
-        <div class="face front"><span class="stag ${CST[st].c}">${CST[st].t}</span><span class="f">${esc(k.f)}</span><span class="tap">Аудару үшін бас</span></div>
-        <div class="face bk"><span class="tap">Жауабы</span><span class="b">${esc(k.b)}</span></div></div></div>
+        <div class="face front"><span class="stag ${CST[st].c}">${CST[st].t}</span><span class="f${k.f.length>90?' long':''}">${esc(k.f)}</span><span class="tap">Аудару үшін бас</span></div>
+        <div class="face bk"><span class="tap">Жауабы</span><span class="b${k.b.length>90?' long':''}">${esc(k.b)}</span></div></div></div>
       <div class="grades"><button class="g0" data-g="0">Білмеймін</button><button class="g1" data-g="1">Қиын</button><button class="g2" data-g="2">Білемін</button></div>
       <div class="qnav"><button class="icon-btn" data-q="prev" aria-label="Алдыңғы" ${i?'':'disabled'}>‹</button><span class="hint">сырғыт немесе бас</span><button class="icon-btn" data-q="next" aria-label="Келесі">›</button></div></div>`;
   }
