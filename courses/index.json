@@ -375,6 +375,10 @@
   {
    "path": "courses/test-rk1/02-syllabus-test.json",
    "v": "42757f5bcb58"
+  },
+  {
+   "path": "courses/test-rk1/03-terms.json",
+   "v": "b38db637d1c1"
   }
  ]
 }

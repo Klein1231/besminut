@@ -58,5 +58,5 @@ part=(f'<h2>Силлабус глоссарийі: {N} термин карточ
  '<aside class="check"><p class="q">Оқиғалардың толық тобы мен сәйкес келмейтін оқиғалардың айырмашылығы неде?</p><div class="a">Толық топта сынақ нәтижесінде біреуі міндетті түрде орындалады. Сәйкес келмейтін оқиғаларда біреуі болса, басқасы бола алмайды.</div></aside>')
 pk={"format":"besminut-pack","version":1,"course":{"id":"test-rk1","name":"Тест РК1 — Модельдеу және жобалау","lang":"kk","space":"courses"},
  "lectures":[{"id":"test-rk1-03-glossary","order":3,"title":"Силлабус глоссарийі","source":"material","parts":[part],"cards":cards}]}
-json.dump(pk,open(f'{OUT}/03-glossary.json','w',encoding='utf-8'),ensure_ascii=False)
-print(N,'cards',os.path.getsize(f'{OUT}/03-glossary.json')//1024,'KB');print(cards[20]['f']);print(cards[20]['b'])
+json.dump(pk,open(f'{OUT}/03-terms.json','w',encoding='utf-8'),ensure_ascii=False)
+print(N,'cards',os.path.getsize(f'{OUT}/03-terms.json')//1024,'KB');print(cards[20]['f']);print(cards[20]['b'])
